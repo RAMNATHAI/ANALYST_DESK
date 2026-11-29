@@ -1,5 +1,6 @@
 
 from app.agents.trajectory import Trajectory
+from app.agents.memory import AgentMemory
 
 
 class ResearchAgent:
@@ -7,24 +8,44 @@ class ResearchAgent:
 
     def __init__(self, llm):
         self.llm = llm
-        self.memory = None
+        self.memory = AgentMemory()
         self.tools = None
         self.planner = None
         self.trajectory = Trajectory()
 
     def run(self, task: str) -> str:
-        """Run the agent on a research task."""
+        """Run the agent using available memory."""
 
         self.trajectory.initialize(task)
+
         return self._step(task)
 
     def _step(self, task: str) -> str:
-        """Send the task to the LLM and record its response."""
+        """Retrieve memory, generate a response and record it."""
 
         self.trajectory.add("user_task", task)
 
-        response = self.llm.generate_response(task)
+        memories = self.memory.search()
+
+        context = "\n".join(
+            entry.content for entry in memories
+        )
+
+        prompt = task
+
+        if context:
+            prompt = (
+                f"Relevant previous research context:\n{context}\n\n"
+                f"Current research task:\n{task}"
+            )
+
+        response = self.llm.generate_response(prompt)
 
         self.trajectory.add("llm_response", response)
+
+        self.memory.add(
+            f"Research task: {task}\nAgent response: {response}",
+            category="research_session",
+        )
 
         return response
