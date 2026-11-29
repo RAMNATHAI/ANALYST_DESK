@@ -1,8 +1,4 @@
 
-from datetime import date
-from decimal import Decimal
-from typing import Literal
-
 from fastmcp import FastMCP
 
 from app.models.financial_fact import FinancialFact
@@ -16,51 +12,19 @@ calculator = FinancialCalculatorTool()
 
 @mcp.tool
 def calculate_margin(
-    company_cik: str,
-    numerator_concept: str,
-    numerator_value: Decimal,
-    numerator_fact_id: str,
-    revenue_concept: str,
-    revenue_value: Decimal,
-    revenue_fact_id: str,
-    period_start: date,
-    period_end: date,
-    fiscal_year: int,
-    accession_number: str,
-    form_type: Literal["10-K", "10-Q"],
+    numerator_fact: dict,
+    revenue_fact: dict,
+    metric_name: str = "Operating Margin",
 ) -> dict:
-    """Calculate a financial margin from two verified USD facts."""
+    """Calculate a margin using two independently validated SEC facts."""
 
-    numerator = FinancialFact(
-        company_cik=company_cik,
-        concept=numerator_concept,
-        value=numerator_value,
-        unit="USD",
-        period_start=period_start,
-        period_end=period_end,
-        fiscal_year=fiscal_year,
-        accession_number=accession_number,
-        source_fact_id=numerator_fact_id,
-        form_type=form_type,
-    )
-
-    revenue = FinancialFact(
-        company_cik=company_cik,
-        concept=revenue_concept,
-        value=revenue_value,
-        unit="USD",
-        period_start=period_start,
-        period_end=period_end,
-        fiscal_year=fiscal_year,
-        accession_number=accession_number,
-        source_fact_id=revenue_fact_id,
-        form_type=form_type,
-    )
+    numerator = FinancialFact.model_validate(numerator_fact)
+    revenue = FinancialFact.model_validate(revenue_fact)
 
     result = calculator.calculate_margin(
-        numerator,
-        revenue,
-        "Operating Margin",
+        numerator=numerator,
+        revenue=revenue,
+        metric_name=metric_name,
     )
 
     return result.model_dump(mode="json")

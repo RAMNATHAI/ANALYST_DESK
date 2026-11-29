@@ -1,23 +1,35 @@
 
+import json
+
+import pytest
+
 from app.agents.research_agent import ResearchAgent
+from app.mcp_servers.python_server import mcp
 
 
 class FakeLLM:
-    """Provides predictable responses without API calls."""
+    """Provides predictable structured responses without API calls."""
 
     def __init__(self):
         self.last_prompt = None
 
-    def generate_response(self, prompt: str) -> str:
+    def generate_json_response(self, prompt: str) -> str:
         self.last_prompt = prompt
-        return "Operating margin measures operating profitability."
+
+        return json.dumps({
+            "action": "final_answer",
+            "tool_name": None,
+            "arguments": {},
+            "answer": "Operating margin measures operating profitability.",
+        })
 
 
-def test_agent_stores_research_in_memory():
+@pytest.mark.anyio
+async def test_agent_stores_research_in_memory():
     llm = FakeLLM()
-    agent = ResearchAgent(llm)
+    agent = ResearchAgent(llm, mcp)
 
-    agent.run("Explain operating margin.")
+    await agent.run("Explain operating margin.")
 
     memories = agent.memory.search("research_session")
 
@@ -25,15 +37,21 @@ def test_agent_stores_research_in_memory():
     assert "Explain operating margin." in memories[0].content
 
 
-def test_agent_uses_previous_memory():
+@pytest.mark.anyio
+async def test_agent_uses_previous_memory():
     llm = FakeLLM()
-    agent = ResearchAgent(llm)
+    agent = ResearchAgent(llm, mcp)
 
     agent.memory.add(
         "Microsoft's fiscal year ends on June 30.",
         category="company_information",
     )
 
-    agent.run("Analyse Microsoft's annual financial performance.")
+    await agent.run(
+        "Analyse Microsoft's annual financial performance."
+    )
 
-    assert "Microsoft's fiscal year ends on June 30." in llm.last_prompt
+    assert (
+        "Microsoft's fiscal year ends on June 30."
+        in llm.last_prompt
+    )
