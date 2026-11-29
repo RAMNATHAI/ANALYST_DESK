@@ -1,10 +1,12 @@
-from app.mcp_servers.edgar_server import mcp as edgar_mcp
+
 import json
 
 import pytest
 
 from app.agents.research_agent import ResearchAgent
-from app.mcp_servers.python_server import mcp
+from app.mcp_servers.python_server import mcp as python_mcp
+from app.mcp_servers.edgar_server import mcp as edgar_mcp
+from app.mcp_servers.filings_kb_server import mcp as filings_kb_mcp
 
 
 class FakeLLM:
@@ -62,29 +64,48 @@ class FakeLLM:
 
 @pytest.mark.anyio
 async def test_research_agent_executes_mcp_tool():
-    llm = FakeLLM()
-
     agent = ResearchAgent(
-        llm=llm,
-        mcp_server=mcp,
+        llm=FakeLLM(),
+        mcp_server=python_mcp,
     )
 
-    response = await agent.run(
-        "Calculate the operating margin."
-    )
+    response = await agent.run("Calculate the operating margin.")
 
     assert response == "The operating margin is 50%."
 
     history = agent.trajectory.get_history()
-
-    step_types = [
-        step["step_type"] for step in history
-    ]
+    step_types = [step["step_type"] for step in history]
 
     assert "tool_call" in step_types
     assert "tool_result" in step_types
     assert "final_answer" in step_types
 
     memories = agent.memory.search("research_session")
-
     assert len(memories) == 1
+
+
+@pytest.mark.anyio
+async def test_research_agent_discovers_all_three_mcp_servers():
+    agent = ResearchAgent(
+        llm=FakeLLM(),
+        mcp_server=[
+            python_mcp,
+            edgar_mcp,
+            filings_kb_mcp,
+        ],
+    )
+
+    async with agent.tools as client:
+        tools = await client.discover_tools()
+
+    discovered_names = {tool.name for tool in tools}
+
+    expected_names = {
+        "calculate_margin",
+        "get_company_facts",
+        "get_annual_financial_facts",
+        "search_filings",
+        "index_filing",
+    }
+
+    assert expected_names.issubset(discovered_names)
