@@ -1,4 +1,5 @@
 
+
 import re
 from typing import Any
 
@@ -6,7 +7,7 @@ from rank_bm25 import BM25Okapi
 
 
 class BM25Retriever:
-    """Keyword-based retrieval over parsed SEC filing sections."""
+    """Keyword-based retrieval over SEC filing passages."""
 
     def __init__(self) -> None:
         self.documents: list[dict[str, Any]] = []
@@ -28,19 +29,22 @@ class BM25Retriever:
             if not text:
                 continue
 
-            passage_id = (
-                f"{section['company_cik']}-"
-                f"{section['fiscal_year']}-"
-                f"ITEM-{section['item']}"
-            )
+            passage_id = section.get("passage_id")
 
-            self.documents.append({
+            if not passage_id:
+                passage_id = (
+                    f"{section['company_cik']}-"
+                    f"{section['fiscal_year']}-"
+                    f"ITEM-{section['item']}"
+                )
+
+            document = {
+                **section,
                 "passage_id": passage_id,
-                "company_cik": section["company_cik"],
-                "fiscal_year": section["fiscal_year"],
-                "item": section["item"],
                 "text": text,
-            })
+            }
+
+            self.documents.append(document)
 
         if not self.documents:
             self.index = None

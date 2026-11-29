@@ -6,7 +6,7 @@ from chromadb.utils import embedding_functions
 
 
 class VectorRetriever:
-    """Semantic retrieval over parsed SEC filing sections."""
+    """Semantic retrieval over SEC filing passages."""
 
     def __init__(self, collection_name: str = "sec_filings") -> None:
         self.client = chromadb.PersistentClient(
@@ -33,20 +33,28 @@ class VectorRetriever:
             if not text:
                 continue
 
-            passage_id = (
-                f"{section['company_cik']}-"
-                f"{section['fiscal_year']}-"
-                f"ITEM-{section['item']}"
-            )
+            passage_id = section.get("passage_id")
+
+            if not passage_id:
+                passage_id = (
+                    f"{section['company_cik']}-"
+                    f"{section['fiscal_year']}-"
+                    f"ITEM-{section['item']}"
+                )
+
+            metadata = {
+                "company_cik": section["company_cik"],
+                "fiscal_year": section["fiscal_year"],
+                "item": section["item"],
+            }
+
+            if "chunk_number" in section:
+                metadata["chunk_number"] = section["chunk_number"]
 
             self.collection.upsert(
                 ids=[passage_id],
                 documents=[text],
-                metadatas=[{
-                    "company_cik": section["company_cik"],
-                    "fiscal_year": section["fiscal_year"],
-                    "item": section["item"],
-                }],
+                metadatas=[metadata],
             )
 
     def search(
@@ -58,7 +66,7 @@ class VectorRetriever:
         if top_k < 1:
             raise ValueError("top_k must be at least 1.")
 
-        if not query.strip():
+        if not query.strip() or self.collection.count() == 0:
             return []
 
         results = self.collection.query(
@@ -79,6 +87,7 @@ class VectorRetriever:
                 "company_cik": metadata["company_cik"],
                 "fiscal_year": metadata["fiscal_year"],
                 "item": metadata["item"],
+                "chunk_number": metadata.get("chunk_number"),
                 "text": results["documents"][0][i],
                 "score": 1 - results["distances"][0][i],
             })
