@@ -7,7 +7,7 @@ from app.models.financial_fact import FinancialFact
 
 
 class XBRLExtractor:
-    """Extracts validated financial facts from SEC company XBRL data."""
+    """Extract annual financial facts using actual SEC reporting periods."""
 
     CONCEPTS = {
         "revenue": "RevenueFromContractWithCustomerExcludingAssessedTax",
@@ -29,43 +29,57 @@ class XBRLExtractor:
             concept_data = us_gaap.get(concept, {})
             units = concept_data.get("units", {})
 
+            annual_records = []
+
             for unit, records in units.items():
                 if unit != "USD":
                     continue
 
-                annual_records = [
-                    record
-                    for record in records
-                    if record.get("form") == "10-K"
-                    and record.get("fp") == "FY"
-                    and record.get("end") == f"{fiscal_year}-06-30"
-                    and record.get("start")
-                ]
+                for record in records:
+                    if (
+                        record.get("form") != "10-K"
+                        or record.get("fp") != "FY"
+                        or not record.get("start")
+                        or not record.get("end")
+                    ):
+                        continue
 
-                if not annual_records:
-                    continue
+                    try:
+                        period_end = date.fromisoformat(record["end"])
+                        date.fromisoformat(record["start"])
+                    except (TypeError, ValueError):
+                        continue
 
-                selected = max(
-                    annual_records,
-                    key=lambda record: record["filed"],
-                )
+                    if period_end.year == fiscal_year:
+                        annual_records.append(record)
 
-                fact = FinancialFact(
-                    company_cik=company_cik.zfill(10),
-                    concept=concept,
-                    value=Decimal(str(selected["val"])),
-                    unit="USD",
-                    period_start=date.fromisoformat(selected["start"]),
-                    period_end=date.fromisoformat(selected["end"]),
-                    fiscal_year=fiscal_year,
-                    accession_number=selected["accn"],
-                    source_fact_id=(
-                        f"{concept}:{selected['accn']}:"
-                        f"{selected['start']}:{selected['end']}"
-                    ),
-                    form_type="10-K",
-                )
+            if not annual_records:
+                continue
 
-                extracted_facts.append(fact)
+            selected = max(
+                annual_records,
+                key=lambda record: record.get("filed", ""),
+            )
+
+            period_start = date.fromisoformat(selected["start"])
+            period_end = date.fromisoformat(selected["end"])
+
+            fact = FinancialFact(
+                company_cik=company_cik.zfill(10),
+                concept=concept,
+                value=Decimal(str(selected["val"])),
+                unit="USD",
+                period_start=period_start,
+                period_end=period_end,
+                fiscal_year=fiscal_year,
+                accession_number=selected["accn"],
+                source_fact_id=(
+                    f"{concept}:{selected['accn']}:"
+                    f"{selected['start']}:{selected['end']}"
+                ),
+                form_type="10-K",
+            )
+
+            extracted_facts.append(fact)
 
         return extracted_facts

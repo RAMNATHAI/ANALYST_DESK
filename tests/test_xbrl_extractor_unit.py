@@ -114,3 +114,37 @@ def test_extracts_all_three_financial_metrics():
         "OperatingIncomeLoss": 155237000000,
         "NetIncomeLoss": 133749000000,
     }
+
+def test_extracts_alphabet_december_fiscal_year():
+    company_facts = {
+        "facts": {
+            "us-gaap": {
+                "RevenueFromContractWithCustomerExcludingAssessedTax": {
+                    "units": {
+                        "USD": [
+                            {
+                                "form": "10-K",
+                                "fp": "FY",
+                                "filed": "2027-02-05",
+                                "start": "2026-01-01",
+                                "end": "2026-12-31",
+                                "val": 350000000000,
+                                "accn": "0001652044-27-000001",
+                            }
+                        ]
+                    }
+                }
+            }
+        }
+    }
+
+    facts = XBRLExtractor().extract_annual_facts(
+        company_facts,
+        fiscal_year=2026,
+        company_cik="0001652044",
+    )
+
+    assert len(facts) == 1
+    assert facts[0].value == 350000000000
+    assert facts[0].period_start.isoformat() == "2026-01-01"
+    assert facts[0].period_end.isoformat() == "2026-12-31"
