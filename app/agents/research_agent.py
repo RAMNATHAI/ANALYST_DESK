@@ -1,4 +1,3 @@
-
 import json
 
 from app.agents.trajectory import Trajectory
@@ -20,16 +19,11 @@ class ResearchAgent:
         self.trajectory = Trajectory()
 
     async def run(self, task: str) -> str:
-        """Execute a research task using available MCP tools."""
-
         self.trajectory.initialize(task)
         self.trajectory.add("user_task", task)
 
         memories = self.memory.search()
-
-        context = "\n".join(
-            entry.content for entry in memories
-        )
+        context = "\n".join(entry.content for entry in memories)
 
         async with self.tools as mcp_client:
             available_tools = await mcp_client.discover_tools()
@@ -43,27 +37,25 @@ class ResearchAgent:
                 for tool in available_tools
             ]
 
-            allowed_tools = {
-                tool.name for tool in available_tools
-            }
+            allowed_tools = {tool.name for tool in available_tools}
 
             prompt = self._build_prompt(
-                task,
-                context,
-                tool_definitions,
+                task, context, tool_definitions
             )
 
             for step in range(self.MAX_TOOL_CALLS + 1):
                 raw_response = self.llm.generate_json_response(prompt)
+                response_data = json.loads(raw_response)
 
-                action = AgentAction.model_validate_json(
-                    raw_response
-                )
+                if isinstance(response_data.get("answer"), dict):
+                    response_data["answer"] = json.dumps(
+                        response_data["answer"],
+                        ensure_ascii=False,
+                        indent=2,
+                    )
 
-                self.trajectory.add(
-                    "agent_action",
-                    raw_response,
-                )
+                action = AgentAction.model_validate(response_data)
+                self.trajectory.add("agent_action", raw_response)
 
                 if action.action == "final_answer":
                     if not action.answer:
@@ -71,17 +63,12 @@ class ResearchAgent:
                             "The agent returned an empty final answer."
                         )
 
-                    self.trajectory.add(
-                        "final_answer",
-                        action.answer,
-                    )
-
+                    self.trajectory.add("final_answer", action.answer)
                     self.memory.add(
                         f"Research task: {task}\n"
                         f"Agent response: {action.answer}",
                         category="research_session",
                     )
-
                     return action.answer
 
                 if step == self.MAX_TOOL_CALLS:
@@ -96,8 +83,7 @@ class ResearchAgent:
 
                 if action.tool_name not in allowed_tools:
                     raise ValueError(
-                        f"Unauthorized or unknown tool: "
-                        f"{action.tool_name}"
+                        f"Unauthorized or unknown tool: {action.tool_name}"
                     )
 
                 self.trajectory.add(
@@ -121,10 +107,7 @@ class ResearchAgent:
                         if hasattr(item, "text")
                     )
 
-                self.trajectory.add(
-                    "tool_result",
-                    tool_output,
-                )
+                self.trajectory.add("tool_result", tool_output)
 
                 prompt = (
                     f"{prompt}\n\n"
@@ -142,8 +125,6 @@ class ResearchAgent:
         memory_context: str,
         available_tools: list[dict],
     ) -> str:
-        """Prepare the research task and available MCP tools."""
-
         return f"""
 You are AnalystDesk, an equity research assistant.
 
