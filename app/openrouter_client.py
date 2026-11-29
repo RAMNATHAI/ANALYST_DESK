@@ -33,3 +33,25 @@ class OpenRouterClient:
         )
 
         return response.choices[0].message.content or ""
+    
+    def generate_json_response(self, prompt: str) -> str:
+        """Request a structured JSON response from the language model."""
+
+        response = self.client.chat.completions.create(
+            model="openai/gpt-4o-mini",
+            messages=[
+                {
+                    "role": "system",
+                    "content": (
+                        "Return only a valid JSON object. "
+                        "Do not include Markdown or explanations outside JSON."
+                    ),
+                },
+                {"role": "user", "content": prompt},
+            ],
+            response_format={"type": "json_object"},
+            temperature=0,
+        )
+
+        return response.choices[0].message.content or "{}"
+
