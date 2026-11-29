@@ -1,5 +1,7 @@
 
+from datetime import date
 from decimal import Decimal
+from typing import Literal
 
 from fastmcp import FastMCP
 
@@ -14,37 +16,45 @@ calculator = FinancialCalculatorTool()
 
 @mcp.tool
 def calculate_margin(
+    company_cik: str,
+    numerator_concept: str,
     numerator_value: Decimal,
-    revenue_value: Decimal,
     numerator_fact_id: str,
+    revenue_concept: str,
+    revenue_value: Decimal,
     revenue_fact_id: str,
+    period_start: date,
+    period_end: date,
+    fiscal_year: int,
+    accession_number: str,
+    form_type: Literal["10-K", "10-Q"],
 ) -> dict:
     """Calculate a financial margin from two verified USD facts."""
 
     numerator = FinancialFact(
-        company_cik="0000789019",
-        concept="OperatingIncomeLoss",
+        company_cik=company_cik,
+        concept=numerator_concept,
         value=numerator_value,
         unit="USD",
-        period_start="2025-07-01",
-        period_end="2026-06-30",
-        fiscal_year=2026,
-        accession_number="0001193125-26-323660",
+        period_start=period_start,
+        period_end=period_end,
+        fiscal_year=fiscal_year,
+        accession_number=accession_number,
         source_fact_id=numerator_fact_id,
-        form_type="10-K",
+        form_type=form_type,
     )
 
     revenue = FinancialFact(
-        company_cik="0000789019",
-        concept="Revenue",
+        company_cik=company_cik,
+        concept=revenue_concept,
         value=revenue_value,
         unit="USD",
-        period_start="2025-07-01",
-        period_end="2026-06-30",
-        fiscal_year=2026,
-        accession_number="0001193125-26-323660",
+        period_start=period_start,
+        period_end=period_end,
+        fiscal_year=fiscal_year,
+        accession_number=accession_number,
         source_fact_id=revenue_fact_id,
-        form_type="10-K",
+        form_type=form_type,
     )
 
     result = calculator.calculate_margin(

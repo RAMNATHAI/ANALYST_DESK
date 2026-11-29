@@ -13,10 +13,18 @@ async def test_financial_calculation_tool_execution():
         result = await client.call_tool(
             "calculate_margin",
             {
+                "company_cik": "0000789019",
+                "numerator_concept": "OperatingIncomeLoss",
                 "numerator_value": "150",
-                "revenue_value": "300",
                 "numerator_fact_id": "operating_income_001",
+                "revenue_concept": "Revenue",
+                "revenue_value": "300",
                 "revenue_fact_id": "revenue_001",
+                "period_start": "2025-07-01",
+                "period_end": "2026-06-30",
+                "fiscal_year": 2026,
+                "accession_number": "0001193125-26-323660",
+                "form_type": "10-K",
             },
         )
 
